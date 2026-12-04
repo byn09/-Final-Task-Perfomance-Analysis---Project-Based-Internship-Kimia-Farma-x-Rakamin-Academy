@@ -132,17 +132,6 @@ LEFT JOIN `kf-virtual-internship.kimia_farma.kf_kantor_cabang` b
 LEFT JOIN `kf-virtual-internship.kimia_farma.kf_product` p
     ON t.product_id = p.product_id;
 
-
--- Most Profitable Branches
-
-SELECT
-    branch_name,
-    SUM(nett_profit) AS total_profit
-FROM `kf-virtual-internship.kimia_farma.kf_analysis`
-GROUP BY branch_name
-ORDER BY total_profit DESC
-LIMIT 10;
-
 -- Most Profitable Products
 
 SELECT
@@ -157,55 +146,43 @@ LIMIT 10;
 
 SELECT
     provinsi,
-    SUM(nett_profit) AS total_profit
+    ROUND(SUM(nett_profit)/1000000000,2) AS total_profit_billion
 FROM `kf-virtual-internship.kimia_farma.kf_analysis`
 GROUP BY provinsi
-ORDER BY total_profit DESC;
+ORDER BY total_profit_billion DESC;
 
 -- Monthly Profit Trend
 
 SELECT
     FORMAT_DATE('%Y-%m', date) AS month,
-    SUM(nett_profit) AS total_profit
+    ROUND(SUM(nett_profit)/1000000000,2) AS total_profit_billion
 FROM `kf-virtual-internship.kimia_farma.kf_analysis`
 GROUP BY month
 ORDER BY month;
 
--- Branch Rating vs Profit
+-- Branch Category Performance
 
 SELECT
     branch_name,
-    ROUND(AVG(rating_cabang),2) AS avg_rating,
-    SUM(nett_profit) AS total_profit
+    ROUND(SUM(nett_profit)/1000000000,2) AS total_profit_billion,
+    ROUND(AVG(rating_cabang),2) AS avg_rating
 FROM `kf-virtual-internship.kimia_farma.kf_analysis`
 GROUP BY branch_name
-ORDER BY total_profit DESC
-LIMIT 10;
+ORDER BY total_profit_billion DESC;
 
--- Revenue vs Profit
+-- Province Rating vs Profit
 
 SELECT
-    SUM(nett_sales) AS total_revenue,
-    SUM(nett_profit) AS total_profit
+    provinsi,
+    ROUND(AVG(rating_cabang),2) AS avg_branch_rating,
+    ROUND(SUM(nett_profit)/1000000000,2) AS total_profit_billion
+FROM `kf-virtual-internship.kimia_farma.kf_analysis`
+GROUP BY provinsi
+ORDER BY total_profit_billion DESC;
+
+-- Revenue vs Profit Summary
+
+SELECT
+    ROUND(SUM(nett_sales)/1000000000,2) AS total_revenue_billion,
+    ROUND(SUM(nett_profit)/1000000000,2) AS total_profit_billion
 FROM `kf-virtual-internship.kimia_farma.kf_analysis`;
-
--- Top Products by Revenue
-
-SELECT
-    product_name,
-    ROUND(SUM(nett_sales),2) AS total_revenue
-FROM `kf-virtual-internship.kimia_farma.kf_analysis`
-GROUP BY product_name
-ORDER BY total_revenue DESC
-LIMIT 10;
-
--- Top Products by Profit
-
-SELECT
-    product_name,
-    ROUND(SUM(nett_profit),2) AS total_profit
-FROM `kf-virtual-internship.kimia_farma.kf_analysis`
-GROUP BY product_name
-ORDER BY total_profit DESC
-LIMIT 10;
-    ON t.product_id = p.product_id;

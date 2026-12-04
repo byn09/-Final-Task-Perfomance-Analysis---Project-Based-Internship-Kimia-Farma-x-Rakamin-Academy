@@ -4,75 +4,130 @@ Date: 03/06/2024
 Tool used: Google Bigquery 
 */
 
-/*
---------------------------
-CREATE DATABASE DAN TABEL
---------------------------
-*/
+-- =========================================
+-- DATA VALIDATION & UNDERSTANDING
+-- Kimia Farma Business Performance Analysis
+-- =========================================
 
--- 1. Create Database --
--- Masuk ke Google Cloud Console.
--- Akses "BigQuery Studio" dari menu navigasi di kiri atas garis tiga.
--- Klik titik 3 di bagian atas, lalu klik "new project"
--- Tulis nama project "rakamin-kf-analytics"
+-- 1. Total Records Across All Datasets
 
--- 2. Create Dataset
--- Klik pada ikon tiga garis di sebelah database "rakamin-kf-analystics".
--- Pilih "Create dataset".
--- Beri nama dataset "kimia_farma".
+SELECT 'Transaction' AS table_name, COUNT(*) AS total_records
+FROM `kf-virtual-internship.kimia_farma.kf_final_transaction`
 
--- 3. Impor Dataset ke Tabel:
--- Klik nama dataset yang baru dibuat.
--- Klik "Create table".
--- Di bagian "Source", pilih "Upload".
--- Pilih file CSV yang akan diunggah (kf_final_transaction.csv).
--- Di bagian "Destination", isi nama tabel "kf_final_transaction".
--- Di bagian "Schema", pilih "Auto detect" atau tentukan schema secara manual.
--- Klik "Create table".
--- Ulangi langkah ini untuk ketiga file lainnya (kf_inventory.csv, kf_kantor_cabang.csv, kf_product.csv).
+UNION ALL
 
-/*
---------------------------
-CREATE Analysis Table
---------------------------
-*/
--- Query ini untuk membuat tabel analisa 
--- berdasarkan hasil aggregasi dari ke-empat tabel
--- yang sudah diimport sebelumnya. 
+SELECT 'Product', COUNT(*)
+FROM `kf-virtual-internship.kimia_farma.kf_product`
 
-CREATE TABLE Kimia_Farma.analysis_table AS
-SELECT 
-  t.transaction_id,
-  t.date,
-  t.branch_id,
-  b.branch_name,
-  b.kota,
-  b.provinsi,
-  b.rating as rating_cabang,
-  t.customer_name,
-  p.product_id,
-  p.product_name,
-  t.price AS actual_price,
-  t.discount_percentage,
-CASE
-  WHEN t.price <= 50000 THEN 0.10
-  WHEN t.price > 50000 AND t.price <= 100000 THEN 0.15
-  WHEN t.price > 100000 AND t.price <= 300000 THEN 0.20
-  WHEN t.price > 300000 AND t.price <= 500000 THEN 0.25
-ELSE 0.30
-  END AS persentase_gross_laba,
-  t.price - (t.price * t.discount_percentage / 100) AS nett_sales,
-  (t.price - (t.price * t.discount_percentage / 100)) * 
-CASE 
-  WHEN t.price <= 50000 THEN 0.10
-  WHEN t.price > 50000 AND t.price <= 100000 THEN 0.15
-  WHEN t.price > 100000 AND t.price <= 300000 THEN 0.20
-  WHEN t.price > 300000 AND t.price <= 500000 THEN 0.25
-ELSE 0.30
-  END AS nett_profit,
-  t.rating AS rating_transaksi
-FROM 
-  Kimia_Farma.kf_final_transaction AS t
-  INNER JOIN Kimia_Farma.kf_product AS p ON t.product_id = p.product_id
-  INNER JOIN Kimia_Farma.kf_kantor_cabang AS b ON t.branch_id = b.branch_id
-  INNER JOIN Kimia_Farma.kf_inventory AS i ON t.branch_id = i.branch_id AND t.product_id = i.product_id;
+UNION ALL
+
+SELECT 'Branch', COUNT(*)
+FROM `kf-virtual-internship.kimia_farma.kf_kantor_cabang`
+
+UNION ALL
+
+SELECT 'Inventory', COUNT(*)
+FROM `kf-virtual-internship.kimia_farma.kf_inventory`;
+
+
+
+-- 2. Transaction ID Uniqueness Check
+
+SELECT
+    COUNT(*) AS total_rows,
+    COUNT(DISTINCT transaction_id) AS unique_transaction_ids
+FROM `kf-virtual-internship.kimia_farma.kf_final_transaction`;
+
+
+
+-- 3. Transaction Date Range Check
+
+SELECT
+    MIN(date) AS first_transaction_date,
+    MAX(date) AS last_transaction_date
+FROM `kf-virtual-internship.kimia_farma.kf_final_transaction`;
+
+
+
+-- 4. Missing Values Check
+
+SELECT
+    COUNTIF(transaction_id IS NULL) AS transaction_null,
+    COUNTIF(branch_id IS NULL) AS branch_null,
+    COUNTIF(product_id IS NULL) AS product_null
+FROM `kf-virtual-internship.kimia_farma.kf_final_transaction`;
+
+
+
+-- 5. Duplicate Records Check
+
+SELECT
+    COUNT(*) AS total_rows,
+    COUNT(DISTINCT transaction_id) AS unique_transactions,
+    COUNT(*) - COUNT(DISTINCT transaction_id) AS duplicate_records
+FROM `kf-virtual-internship.kimia_farma.kf_final_transaction`;
+
+
+
+-- 6. Rating & Sales Distribution Overview
+
+SELECT
+    MIN(price) AS min_price,
+    MAX(price) AS max_price,
+    ROUND(AVG(price),2) AS avg_price,
+    MIN(rating) AS min_rating,
+    MAX(rating) AS max_rating,
+    ROUND(AVG(rating),2) AS avg_rating
+FROM `kf-virtual-internship.kimia_farma.kf_final_transaction`;
+
+--Analisis Data--
+CREATE OR REPLACE TABLE
+`kf-virtual-internship.kimia_farma.kf_analysis` AS
+
+SELECT
+    t.transaction_id,
+    t.date,
+    t.branch_id,
+    b.branch_name,
+    b.kota,
+    b.provinsi,
+    b.rating AS rating_cabang,
+
+    t.customer_name,
+
+    t.product_id,
+    p.product_name,
+
+    t.price AS actual_price,
+    t.discount_percentage,
+
+    CASE
+        WHEN t.price <= 50000 THEN 0.10
+        WHEN t.price <= 100000 THEN 0.15
+        WHEN t.price <= 300000 THEN 0.20
+        WHEN t.price <= 500000 THEN 0.25
+        ELSE 0.30
+    END AS persentase_gross_laba,
+
+    t.price - (t.price * t.discount_percentage) AS nett_sales,
+
+    (
+        t.price - (t.price * t.discount_percentage)
+    ) *
+    (
+        CASE
+            WHEN t.price <= 50000 THEN 0.10
+            WHEN t.price <= 100000 THEN 0.15
+            WHEN t.price <= 300000 THEN 0.20
+            WHEN t.price <= 500000 THEN 0.25
+            ELSE 0.30
+        END
+    ) AS nett_profit,
+
+    t.rating AS rating_transaksi
+
+FROM `kf-virtual-internship.kimia_farma.kf_final_transaction` t
+LEFT JOIN `kf-virtual-internship.kimia_farma.kf_kantor_cabang` b
+    ON t.branch_id = b.branch_id
+LEFT JOIN `kf-virtual-internship.kimia_farma.kf_product` p
+    ON t.product_id = p.product_id;

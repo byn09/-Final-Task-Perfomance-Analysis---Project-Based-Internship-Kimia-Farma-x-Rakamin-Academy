@@ -186,3 +186,46 @@ SELECT
     ROUND(SUM(nett_sales)/1000000000,2) AS total_revenue_billion,
     ROUND(SUM(nett_profit)/1000000000,2) AS total_profit_billion
 FROM `kf-virtual-internship.kimia_farma.kf_analysis`;
+
+-- discount products
+SELECT
+    CASE
+        WHEN discount_percentage < 0.05 THEN 'Low Discount'
+        WHEN discount_percentage < 0.08 THEN 'Medium Discount'
+        ELSE 'High Discount'
+    END AS discount_group,
+    
+    COUNT(*) AS total_transactions,
+    
+    ROUND(SUM(nett_profit)/1000000000,2) AS total_profit_billion,
+    
+    ROUND(
+        SUM(nett_profit)/COUNT(*),
+        0
+    ) AS profit_per_transaction,
+    
+    ROUND(AVG(rating_transaksi),2) AS avg_rating
+FROM `kf-virtual-internship.kimia_farma.kf_analysis`
+GROUP BY discount_group
+ORDER BY profit_per_transaction DESC;
+
+-- Produk and Profit
+WITH product_summary AS (
+    SELECT
+        product_name,
+        COUNT(*) AS total_transactions,
+        ROUND(SUM(nett_profit)/1000000000,2) AS total_profit_billion,
+        ROUND(SUM(nett_profit)/COUNT(*),0) AS profit_per_transaction
+    FROM `kf-virtual-internship.kimia_farma.kf_analysis`
+    GROUP BY product_name
+)
+
+SELECT *
+FROM product_summary
+WHERE total_transactions <
+(
+    SELECT AVG(total_transactions)
+    FROM product_summary
+)
+ORDER BY profit_per_transaction DESC
+LIMIT 10;
